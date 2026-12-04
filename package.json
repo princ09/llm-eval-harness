@@ -1,0 +1,1 @@
+{"name":"llm-eval-harness","version":"1.0.0","type":"module","scripts":{"test":"node --test test/eval.test.js","eval":"node cli.js"},"license":"MIT","author":"Rajkumar Gupta"}

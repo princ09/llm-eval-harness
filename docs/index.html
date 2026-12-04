@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LLM eval harness</title>
+<style>body{background:#0a192f;color:#ccd6f6;font:15px/1.5 monospace;max-width:1000px;margin:24px auto;padding:0 16px}a{color:#64ffda}textarea,select,button{font:inherit;background:#112240;color:#ccd6f6;border:1px solid #233554;border-radius:4px;padding:6px}textarea{width:100%;height:170px}button{color:#64ffda;border-color:#64ffda;cursor:pointer}table{border-collapse:collapse;width:100%}td,th{border:1px solid #233554;padding:4px 8px;text-align:left;vertical-align:top}.p{color:#64ffda}.f{color:#ff6b6b}.gate{font-size:20px;padding:8px;border-radius:6px;display:inline-block}small{color:#8892b0}</style>
+<a href="https://princ09.github.io/projects.html">&larr; Projects</a> · <a href="https://github.com/princ09/llm-eval-harness">Code</a>
+<h1>LLM eval harness</h1>
+<p>Golden cases with checks (exact, contains, regex, json, number with tolerance, max words), per-tag scores and a baseline-vs-candidate diff with a regression gate, like a CI check. The two "models" here are small rule-based functions so the demo is deterministic and free; the harness takes any async function.</p>
+<p>Runs fully in your browser. Edit the cases below, then compare.</p>
+<textarea id="cases"></textarea>
+<p>Baseline: <select id="a"></select> Candidate: <select id="b"></select> Allowed score drop: <select id="d"><option>0</option><option>0.05</option><option>0.2</option></select> <button id="go">Run and compare</button> <small id="msg"></small></p>
+<div id="out"></div>
+<script type="module">
+import {runEval,diffRuns,MODELS,SAMPLE} from './eval.js';
+const $=id=>document.getElementById(id);$('cases').value=JSON.stringify(SAMPLE,null,1);
+for(const s of['a','b'])for(const n of Object.keys(MODELS)){const o=document.createElement('option');o.textContent=n;$(s).append(o)}$('b').selectedIndex=1;
+const td=(tr,t,c)=>{const x=tr.insertCell();x.textContent=t;if(c)x.className=c};
+$('go').onclick=async()=>{$('msg').textContent='';let cases;try{cases=JSON.parse($('cases').value)}catch{return $('msg').textContent='cases is not valid JSON'}
+try{const A=await runEval(cases,MODELS[$('a').value],{name:$('a').value}),B=await runEval(cases,MODELS[$('b').value],{name:$('b').value}),D=diffRuns(A,B,{maxDrop:+$('d').value});
+const out=$('out');out.replaceChildren();const g=document.createElement('div');g.className='gate '+(D.gate==='PASS'?'p':'f');g.textContent=`Gate ${D.gate}: ${A.name} ${A.score} -> ${B.name} ${B.score} (delta ${D.delta}), regressions: ${D.regressions.join(', ')||'none'}, fixed: ${D.fixes.join(', ')||'none'}`;out.append(g);
+const t=document.createElement('table');const h=t.insertRow();['case','tag','check','baseline','candidate','candidate output'].forEach(x=>{const c=document.createElement('th');c.textContent=x;h.append(c)});
+A.results.forEach((r,i)=>{const q=B.results[i],row=t.insertRow();td(row,r.id);td(row,r.tag);td(row,r.check+(r.expected!==undefined?': '+r.expected:''));td(row,r.pass?'pass':'FAIL',r.pass?'p':'f');td(row,q.pass?'pass':'FAIL',q.pass?'p':'f');td(row,q.output)});out.append(t);
+const tg=document.createElement('p');tg.textContent='By tag (candidate): '+Object.entries(B.byTag).map(([k,v])=>`${k} ${v.passed}/${v.total}`).join(' | ');out.append(tg)}catch(e){$('msg').textContent=e.message}};
+$('go').click();
+</script></html>
